@@ -55,13 +55,13 @@ main { flex: 1; }
 .brand, .header-actions, .locale-switcher, .search-field, .results-heading, .results-heading h1, .updated-at, .catalog-tools, .categories, .actions, .view-mode, summary, .sort-filter, .check, .filter-panel .check, .breadcrumb, .back-link, .source-link, .magnet-link, .translation-action button, .load-more { display: flex; align-items: center; gap: 9px; }
 .brand { width: fit-content; font-size: 24px; font-weight: 800; letter-spacing: -.055em; }
 .brand-mark {
-  --console: url('/brand/switchdex-mark.svg') center / contain no-repeat;
+  --joycons: url('/brand/switchdex-mark.svg?v=4') center / contain no-repeat;
   flex: none;
-  width: 56px;
-  aspect-ratio: 2;
+  width: 32px;
+  aspect-ratio: 1;
   background: var(--accent);
-  -webkit-mask: var(--console);
-  mask: var(--console);
+  -webkit-mask: var(--joycons);
+  mask: var(--joycons);
 }
 .brand-copy em { color: var(--accent); font-style: normal; }
 .header-actions { justify-self: end; gap: 22px; color: var(--muted); font-size: 14px; font-weight: 650; }
@@ -232,7 +232,7 @@ html[lang=es] [data-copy-locale=es], html[lang=en] [data-copy-locale=en] { displ
   .search-field input { font-size: 16px; }
   kbd { display: none; }
   .brand { font-size: 21px; gap: 6px; }
-  .brand-mark { width: 48px; }
+  .brand-mark { width: 28px; }
   .header-actions { gap: 12px; font-size: 12px; }
   .results-heading { padding: 24px 0 17px; }
   .updated-at { font-size: 11px; }
@@ -269,8 +269,4 @@ html[lang=es] [data-copy-locale=es], html[lang=en] [data-copy-locale=en] { displ
   .sort-filter select { padding-left: 8px; }
   .header-actions { gap: 8px; }
   .header-actions a { max-width: 46px; }
-}
-@media (max-width: 340px) {
-  .brand { font-size: 19px; }
-  .brand-mark { width: 44px; }
 }

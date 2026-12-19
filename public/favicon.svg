@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#66efd0">
   <title>SwitchDex</title>
   <rect width="32" height="32" rx="8" fill="#101114"/>
-  <path d="M8 8v16H7a5 5 0 0 1-5-5v-6a5 5 0 0 1 5-5Zm16 0h1a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-1Z"/>
-  <circle cx="5" cy="13" r="1.6" fill="#101114"/>
-  <circle cx="27" cy="19" r="1.6" fill="#101114"/>
-  <path fill-rule="evenodd" d="M10 8h12v16H10Zm2 2v12h8V10Z"/>
-  <rect x="14" y="12" width="4" height="8" rx="1"/>
+  <path d="M12 4h2v24h-2a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8Zm6 0h2a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8h-2Z"/>
+  <g fill="#101114">
+    <circle cx="9" cy="11" r="3"/>
+    <circle cx="23" cy="21" r="3"/>
+    <path d="M8 18h2v2h2v2h-2v2H8v-2H6v-2h2Z"/>
+    <circle cx="23" cy="11" r="2"/>
+  </g>
 </svg>
