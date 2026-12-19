@@ -51,6 +51,7 @@ function findEntries(input: unknown): unknown[] {
 export function adaptCompatibleJson(input: unknown): CompatibleCatalogEntry[] {
   return findEntries(input).filter(isRecord).map((record) => ({
     id: pickString(record, ['id', 'game_id', 'slug']),
+    topicId: pickString(record, ['topic_id', 'topicId']),
     title: pickString(record, ['title', 'name', 'game_title']),
     titleId: pickString(record, ['titleId', 'title_id', 'tid']),
     year: pickString(record, ['year', 'release_year']),

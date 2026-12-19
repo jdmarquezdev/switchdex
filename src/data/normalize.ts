@@ -221,7 +221,7 @@ function safeMagnet(value?: string): string | undefined {
   try {
     const url = new URL(text);
     if (url.protocol !== 'magnet:') return undefined;
-    if (!/^urn:btih:[a-z0-9]{32,40}$/i.test(url.searchParams.get('xt') ?? '')) return undefined;
+    if (!/^urn:btih:(?:[a-f0-9]{40}|[a-z2-7]{32})$/i.test(url.searchParams.get('xt') ?? '')) return undefined;
     return url.href;
   } catch {
     return undefined;
@@ -283,6 +283,9 @@ export function normalizeEntry(entry: CompatibleCatalogEntry): Game | undefined 
 
   return {
     id: createGameId(entry),
+    topicId: /^\d+$/.test(entry.topicId ?? '') ? entry.topicId : undefined,
+    platform: entry.platform ?? 'unknown',
+    variant: entry.variant ?? 'unknown',
     title,
     normalizedTitle: normalizeForSearch(title),
     titleId,

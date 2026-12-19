@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 680" role="img" aria-label="Portada no disponible"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#29241f"/><stop offset="1" stop-color="#151311"/></linearGradient><pattern id="p" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0v34" fill="none" stroke="#3b342e"/></pattern></defs><rect width="480" height="680" fill="url(#g)"/><rect width="480" height="680" fill="url(#p)"/><circle cx="240" cy="296" r="72" fill="none" stroke="#f06445" stroke-width="3"/><path d="m207 323 66-66m-66 0 66 66" stroke="#f06445" stroke-width="3"/><text x="240" y="430" text-anchor="middle" fill="#9a9389" font-family="sans-serif" font-size="16" letter-spacing="4">SIN PORTADA</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 500">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#0b172b"/><stop offset=".37" stop-color="#243f66"/><stop offset=".67" stop-color="#e88072"/><stop offset=".88" stop-color="#ffc492"/>
+  </linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fffadf"/><stop offset="1" stop-color="#ffc6ad"/></linearGradient>
+  <pattern id="stars" width="172" height="213" patternUnits="userSpaceOnUse" fill="white">
+    <circle cx="37" cy="68" r=".7"/><circle cx="104" cy="186" r="1.5"/><circle cx="23" cy="27" r="1.5"/><circle cx="137" cy="105" r="1"/>
+    <path d="m46 175 1-4 1 4 4 1-4 1-1 4-1-4-4-1Z"/>
+  </pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h350v500H0z"/>
+<path fill="url(#stars)" opacity=".6" d="M0 0h350v350H0z"/>
+<circle fill="url(#sun)" cx="177" cy="330" r="77"/>
+<g fill="none" stroke="#fff" opacity=".22"><circle cx="177" cy="330" r="97"/><circle cx="177" cy="330" r="105"/><path d="M47 292h62m-87 5h37m174 15h79m-153 45h164"/></g>
+<path fill="#925e74" d="M0 330 55 304 116 341 140 332 185 360 224 327 238 330 303 287 350 317V500H0Z"/>
+<path fill="#533e62" d="M0 275 45 329 74 320 144 370 184 362 232 387 288 330 306 332 350 298V500H0Z"/>
+<path fill="#252745" d="M0 358 22 345 68 386 91 380 147 414 211 391 237 403 300 352 319 358 350 339V500H0Z"/>
+<path fill="#101a30" d="M0 399 48 418 72 405 139 447 203 424 243 442 301 395 350 375V500H0Z"/>
+<path fill="#080f21" d="M0 424 78 451 112 446 262 476 350 425V500H0Z"/>
+</svg>

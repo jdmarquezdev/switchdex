@@ -13,8 +13,10 @@ Si aparece otra forma JSON, basta con añadir un adaptador nuevo en `src/data/ad
 ## Funcionalidades
 
 - **Catálogo en cuadrícula** con portadas, scroll infinito por bloques de 24 tarjetas y botón de respaldo accesible.
-- **Búsqueda instantánea por título** sobre un índice compacto. Por defecto muestra los últimos incorporados; también permite ordenar por lanzamiento o título (A–Z / Z–A).
-- **Demos ocultas por defecto**, con botón «Mostrar demos» para incluirlas. Búsqueda, orden y demos se reflejan en la URL para compartirlos (`?demos=1`).
+- **Búsqueda local** por título, Title ID, estudio, editorial o género. Pulsa `/` para ir al buscador. Se puede ordenar por incorporación, lanzamiento, tamaño o título.
+- **Filtros combinables** por plataforma, género, idioma, año y tipo. Las demos están ocultas por defecto y se activan en «Filtros». El enlace conserva la selección, por ejemplo `/?category=switch&lang=Español&year=2025&sort=size-desc&demos=1`.
+- **Vistas de cuadrícula y lista** con preferencia local. Si el primer bloque no tiene portadas, se usa la lista salvo que hayas elegido vista. Las fichas sin imagen llevan una ilustración de respaldo. Las que incluyen un enlace magnet permiten abrirlo o copiarlo (el portapapeles requiere HTTPS o localhost). El índice de búsqueda no incluye los enlaces.
+- **Carátulas** con recorte visual del marco de las cajas de proporciones 368–370 × 600. En las tarjetas, las imágenes anchas se centran sobre un fondo difuminado generado con la propia imagen. Los originales se conservan intactos.
 - **Fichas de detalle dinámicas** en `/game/[id]`: portada grande, sinopsis, metadatos y galería de capturas con carga diferida, sin generar miles de páginas.
 - **Idiomas del juego con banderas**: cada ficha muestra los idiomas normalizados acompañados de su bandera, generada como SVG inline sin dependencias externas.
 - **Selector de español e inglés** en toda la interfaz; la preferencia se recuerda en el navegador y cada ficha muestra la descripción localizada disponible.
@@ -58,11 +60,15 @@ El frontend escucha en `PORT` (4321 por defecto). La API se inicia por separado 
 | --- | --- | --- |
 | `CATALOG_SOURCE_URL` | Endpoint del catálogo. Debe ser HTTPS. | Fixture local |
 | `CATALOG_SOURCE_TYPE` | Adaptador de entrada. | `compatible-json` |
+| `CATALOG_FEED_URL` | Fuente Atom incremental opcional; se consulta incluso si no cambia el SHA principal. | Sin valor |
+| `CATALOG_KNABEN_URL` | Índice complementario de temas de Switch 2, consultado en cada ciclo. | Sin valor |
+| `CATALOG_NXTOR_URL` | Archivo complementario con revisiones y portadas, una vez al día. | Sin valor |
+| `CATALOG_SWITCH2_SEED_URL` | Copia histórica de Langegen anterior al filtro NSW2/NUP, solo para la carga inicial. | Sin valor |
 | `CATALOG_FETCH_TIMEOUT_MS` | Timeout de descarga. | `30000` |
 | `CATALOG_MAX_BYTES` | Límite de respuesta. | `52428800` |
 | `CATALOG_CACHE_DIR` | Directorio de caché. | `.cache/catalog` |
 | `CATALOG_SYNC_ENABLED` | Activa la comprobación periódica dentro de la API. | `true` |
-| `CATALOG_SYNC_INTERVAL_MINUTES` | Minutos entre comprobaciones, contados al terminar cada ciclo. | `60` |
+| `CATALOG_SYNC_INTERVAL_MINUTES` | Minutos entre comprobaciones, contados al terminar cada ciclo. | `480` |
 | `CATALOG_SOURCE_SHA_URL` | Endpoint GitHub Contents que devuelve el SHA; se deduce de URLs `raw.githubusercontent.com`. | Automático |
 | `CATALOG_API_URL` | URL de la API vista desde el proceso SSR. | `http://127.0.0.1:8787` |
 | `CATALOG_INCLUDE_SOURCE_URLS` | Conserva enlaces informativos en el modelo interno (no se muestran en la web). | `false` |
@@ -86,7 +92,36 @@ El frontend escucha en `PORT` (4321 por defecto). La API se inicia por separado 
 
 Para el formato publicado por `Langegen/switch-games`, usa `CATALOG_SOURCE_TYPE=langegen-switch-games`. Este adaptador importa solo metadatos, limpia las etiquetas técnicas y las notas cirílicas añadidas a títulos latinos, y omite entradas cuyo título siga siendo cirílico. Los enlaces de la entrada quedan fuera salvo que se active explícitamente `CATALOG_INCLUDE_SOURCE_URLS=true`.
 
+También admite el catálogo en español de `Langegen/switch-game-collection`: configura `CATALOG_SOURCE_URL=https://raw.githubusercontent.com/Langegen/switch-game-collection/main/ES_catalog.json` y conserva `CATALOG_SOURCE_TYPE=langegen-switch-games`. La descripción se usa como texto de origen y puede faltar o estar en otro idioma en algunas fichas. Para desplegar el cambio, actualiza la variable en el servicio API y ejecuta `npm run catalog:sync` o espera a la siguiente sincronización programada; la configuración local de `.env` no modifica el entorno de producción.
+
 La fecha de publicación procede del campo `year` de esa fuente. El normalizador interpreta años, meses rusos, fechas completas y rangos; cuando una recopilación contiene varias fechas utiliza la más reciente. La mayoría de entradas solo tiene precisión mensual, así que los títulos del mismo mes se desempatan alfabéticamente.
+
+### Fuente Atom complementaria
+
+Para comenzar a recopilar novedades de la fuente revisada, configura en la API `CATALOG_FEED_URL=https://feed.rutracker.cc/atom/f/1605.atom` y ejecuta `npm run catalog:sync`. El catálogo principal sigue siendo la fuente de fichas completas. El feed aporta publicaciones recientes con título, identificador, fecha y magnet cuando está disponible; no proporciona portadas ni descripciones. Las publicaciones se acumulan en `.cache/catalog/feed-entries.json`, se mezclan con el catálogo principal por `topic_id` y se conservan si desaparecen de la ventana o falla la consulta. Guarda este archivo en las copias de seguridad del volumen. Desactivar la fuente la excluye del catálogo combinado sin eliminar su caché.
+
+El índice y las fichas incluyen `platform` (`switch`, `switch2`, `unknown`) y `variant` (`standard`, `homebrew`, `decomp`, `recomp`, `unknown`). Se reconocen marcadores explícitos como NSW2/NUP, NRO, homebrew, decomp y recomp antes de limpiar el título, así como Ship of Harkinian por su relación documentada con la descompilación de Ocarina of Time; son una clasificación heurística, no una verificación exhaustiva. Los puertos sin marca de decomp/recomp se clasifican como homebrew. El selector de categoría permite ver todos los juegos, Switch, Switch 2 o decomps/recomps de Switch. La opción Switch incluye homebrew, pero no los decomps/recomps identificados; los juegos de plataforma desconocida se muestran en «Todos los juegos». El filtro se combina con búsqueda y demos y se conserva en la URL (`?category=switch2`). Tras desplegar la API, ejecuta `npm run catalog:sync` para reclasificar las cachés existentes.
+
+El feed tiene una ventana limitada. Si se desborda durante una caída, puede haber huecos. El scheduler consulta Atom y Knaben incluso si el SHA principal no cambia y reutiliza `source.json` cuando el SHA coincide. Si una fuente complementaria falla, conserva su última copia válida. Los datos de fixture y CI no dependen de estas fuentes externas.
+
+### Histórico de Switch 2
+
+Configuración opcional del servicio API junto al catálogo principal de Langegen. Deja las cuatro URL vacías para trabajar solo con el fixture local.
+
+```env
+CATALOG_KNABEN_URL=https://api.knaben.org/v1
+CATALOG_NXTOR_URL=https://raw.githubusercontent.com/bqio/switch-dumps/catalog-data/nxtor.json
+CATALOG_SWITCH2_SEED_URL=https://raw.githubusercontent.com/Langegen/switch-games/dd691a238f4ab4b8a40501fcab023af8daafe027/switch_games.json
+CATALOG_FEED_URL=https://feed.rutracker.cc/atom/f/1605.atom
+CATALOG_SYNC_ENABLED=true
+CATALOG_SYNC_INTERVAL_MINUTES=480
+```
+
+Al sincronizar, la API recupera los temas marcados NSW2 o NUP del catálogo histórico una vez. Knaben aporta el título original y la fecha. Se busca NSW2 en la categoría Switch y se incluyen registros antiguos, comprobando procedencia de RuTracker, identificador del tema, indicador de detección igual a cero y coincidencia del hash con el magnet. Esta comprobación de metadatos no verifica archivos ni su disponibilidad.
+
+El catálogo de [bqio](https://github.com/bqio/switch-dumps) se consulta cuando han pasado 24 horas desde su última lectura correcta. Aporta revisiones, portadas y descripciones. Al eliminar etiquetas de los títulos, solo se admite una entrada si coincide con un tema conocido de Switch 2 o identifica la consola explícitamente. La API elige el magnet con fecha de revisión más reciente por tema. En empate, Atom tiene prioridad sobre bqio y Knaben. Los tamaños de revisiones anteriores no se heredan al cambiar el hash.
+
+La API guarda `switch2-seed.json`, `switch2-knaben.json` y `switch2-nxtor.json` en el mismo volumen que `feed-entries.json`. Inclúyelos en las copias de seguridad. Las publicaciones acumuladas sobreviven a la rotación de los listados. Los índices externos no garantizan un histórico completo ni reflejan necesariamente las retiradas. Para aplicar cambios de configuración en una instalación ya normalizada, ejecuta `npm run catalog:sync` en el servicio API o espera al siguiente ciclo.
 
 Las fechas ISO (`YYYY-MM-DD` o `YYYY-MM`) conservan su precisión al importarse. Se usan exclusivamente al elegir ordenación por lanzamiento. Si el origen solo proporciona el mes, no se inventa el día.
 
@@ -251,7 +286,7 @@ Fuera de Coolify, `deploy/Caddyfile.example` y `deploy/nginx.conf.example` muest
 
 ## Sincronización programada
 
-La API incorpora la programación y no necesita cron, tareas de Coolify ni n8n. Está activa por defecto cada 60 minutos con `CATALOG_SYNC_ENABLED=true` y `CATALOG_SYNC_INTERVAL_MINUTES=60`. Tras cada ciclo programa el siguiente, evitando solapamientos. Al arrancar, si el volumen no contiene un catálogo válido o conserva una caché anterior a la detección de demos, realiza primero una sincronización inicial.
+La API incorpora la programación y no necesita cron, tareas de Coolify ni n8n. Por defecto, `CATALOG_SYNC_ENABLED=true` y `CATALOG_SYNC_INTERVAL_MINUTES=480` activan un ciclo cada ocho horas. Tras cada ciclo programa el siguiente, evitando solapamientos. Al arrancar, si el volumen no contiene un catálogo válido o conserva una caché anterior a la clasificación por plataforma, realiza primero una sincronización inicial.
 
 El comando manual `npm run --silent catalog:sync` y `deploy/update.sh` siguen disponibles para operaciones puntuales. Ninguna opción recompila ni redespliega el frontend.
 
@@ -263,7 +298,8 @@ fuente JSON → sync → volumen persistente → API → Astro SSR → navegador
 
 - `src/data/`: adaptadores (`compatible-json`, `langegen-switch-games`), normalizador, tipos y cliente de la API.
 - `src/components/`: componentes Astro sin framework cliente, incluidos los idiomas con banderas de la ficha.
-- `src/scripts/catalog-ui.ts`: búsqueda por título, orden y scroll infinito en bloques de 24 tarjetas, con botón de respaldo accesible.
+- `src/scripts/catalog-ui.ts`: búsqueda local, filtros, orden, vistas y scroll infinito en bloques de 24 tarjetas, con botón de respaldo accesible.
+- `public/fonts/`: Manrope variable (latín), servida localmente bajo SIL OFL 1.1.
 - `scripts/translation-providers.ts`: capa de proveedores de IA compartida por el traductor por lotes y la API al vuelo.
 - `server/catalog-sync.ts`: descarga, comparación y escritura atómica del catálogo persistente.
 - `server/catalog-scheduler.ts`: detección por SHA y scheduler periódico interno sin solapamientos.

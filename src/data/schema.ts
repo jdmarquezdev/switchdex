@@ -1,4 +1,6 @@
 export type ContentType = 'base' | 'update' | 'dlc' | 'homebrew' | 'other';
+export type GamePlatform = 'switch' | 'switch2' | 'unknown';
+export type GameVariant = 'standard' | 'homebrew' | 'decomp' | 'recomp' | 'unknown';
 
 export type PageLocale = 'es' | 'en';
 
@@ -6,6 +8,9 @@ export type LocalizedDescriptions = Partial<Record<PageLocale, string>>;
 
 export interface CompatibleCatalogEntry {
   id?: string;
+  topicId?: string;
+  platform?: GamePlatform;
+  variant?: GameVariant;
   title?: string;
   titleId?: string;
   year?: string | number;
@@ -31,6 +36,9 @@ export interface CompatibleCatalogEntry {
 
 export interface Game {
   id: string;
+  topicId?: string;
+  platform?: GamePlatform;
+  variant?: GameVariant;
   title: string;
   normalizedTitle: string;
   titleId?: string;
@@ -70,6 +78,16 @@ export interface CatalogDocument {
 
 export interface CatalogIndexItem {
   id: string;
+  titleId?: string;
+  genres?: string[];
+  languages?: string[];
+  sizeLabel?: string;
+  sizeBytes?: number;
+  contentType?: ContentType;
+  publisher?: string;
+  developer?: string;
+  platform?: GamePlatform;
+  variant?: GameVariant;
   title: string;
   year?: number;
   releaseDate?: string;

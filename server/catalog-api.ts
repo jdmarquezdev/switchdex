@@ -55,7 +55,7 @@ export async function catalogHealth(options: CatalogApiOptions = {}): Promise<{ 
     const catalog = await readCatalogDocument(cacheDir);
     return {
       ready: true,
-      needsNormalization: catalog.games.some((game) => typeof game.isDemo !== 'boolean'),
+      needsNormalization: catalog.games.some((game) => typeof game.isDemo !== 'boolean' || !game.platform),
       updatedAt: catalog.updatedAt,
       games: catalog.games.length
     };

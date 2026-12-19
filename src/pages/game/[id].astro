@@ -2,6 +2,8 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ScreenshotGallery from '../../components/ScreenshotGallery.astro';
 import GameLanguages from '../../components/GameLanguages.astro';
+import GameMeta from '../../components/GameMeta.astro';
+import { gamePlatform, coverHue } from '../../data/catalog-list';
 import { loadGame } from '../../data/catalog';
 
 const id = Astro.params.id;
@@ -18,19 +20,28 @@ const needsTranslation = Boolean(game.description || game.descriptions?.es || ga
     <nav class="breadcrumb" aria-label="Migas de pan" data-i18n-aria="breadcrumb.label"><a href="/" data-i18n="nav.catalog">Catálogo</a><span>/</span><span aria-current="page">{game.title}</span></nav>
     <div class="detail-grid">
       <div class="detail-cover">
-        <div class="cover-frame">
+        <div class="cover-frame" style={`--hue:${coverHue(game.id)}deg`}>
           <img src={game.cover || '/images/cover-placeholder.svg'} data-fallback="/images/cover-placeholder.svg" data-game-cover data-game-title={game.title} alt={`Portada de ${game.title}`} width="640" height="900" />
         </div>
       </div>
 
       <div class="detail-copy">
+        <p class="detail-kicker">{[gamePlatform(game), ...game.genres].filter(Boolean).join(' · ')}</p>
         <h1>{game.title}</h1>
         {game.magnet && (
-          <a class="magnet-link magnet-link-hero" href={game.magnet}>
-            <span class="magnet-icon" aria-hidden="true">🧲</span>
-            <span data-i18n="detail.magnetAction">Abrir enlace magnet</span>
-          </a>
+          <div class="magnet-actions">
+            <a class="magnet-link" href={game.magnet}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V4h5v8a3 3 0 0 0 6 0V4h5v8a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/></svg>
+              <span data-i18n="detail.magnetAction">Abrir enlace magnet</span>
+            </a>
+            <button type="button" class="copy-magnet" data-copy-magnet>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>
+              <span data-i18n="detail.copy">Copiar</span>
+            </button>
+            <span role="status" data-copy-status></span>
+          </div>
         )}
+        <GameMeta game={game} />
         <GameLanguages game={game} />
         {(descriptionEs || descriptionEn) && (
           <section class="detail-description" aria-labelledby="game-description-title">
@@ -54,4 +65,22 @@ const needsTranslation = Boolean(game.description || game.descriptions?.es || ga
     <a class="back-link" href="/"><span class="back-arrow">←</span> <span data-i18n="detail.back">Volver a la colección</span></a>
   </article>
   {needsTranslation && <script src="../../scripts/game-translation.ts"></script>}
+  <script>
+    const referrer = document.referrer && new URL(document.referrer);
+    if (referrer && referrer.origin === location.origin && referrer.pathname === '/') {
+      document.querySelectorAll<HTMLAnchorElement>('.breadcrumb a, .back-link').forEach(link => link.href = referrer.href);
+    }
+    document.querySelector('[data-copy-magnet]')?.addEventListener('click', async () => {
+      const link = document.querySelector<HTMLAnchorElement>('.magnet-link');
+      const status = document.querySelector<HTMLElement>('[data-copy-status]');
+      if (!link || !status) return;
+      const en = document.documentElement.lang === 'en';
+      try {
+        await navigator.clipboard.writeText(link.href);
+        status.textContent = en ? 'Copied' : 'Copiado';
+      } catch {
+        status.textContent = en ? 'Copy the link manually.' : 'Copia el enlace manualmente.';
+      }
+    });
+  </script>
 </BaseLayout>

@@ -15,14 +15,27 @@ const pageTitle = title ? `${title} — ${siteName}` : siteName;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#11100f" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="theme-color" content="#101114" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={Astro.url} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     {image && <meta property="og:image" content={image} />}
     <title>{pageTitle}</title>
     <script is:inline>
+      // Las cajas de 368/370 × 600 incluyen plástico en tres lados. También llegan reescaladas.
+      document.addEventListener('load', event => {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || !image.matches('[data-card-cover], [data-game-cover]')) return;
+        const ratio = image.naturalWidth / image.naturalHeight;
+        image.toggleAttribute('data-box', ratio >= 0.612 && ratio <= 0.618);
+        if (ratio > 0.74 && image.hasAttribute('data-card-cover')) {
+          const frame = image.parentElement;
+          frame.style.setProperty('--art', 'url("' + CSS.escape(image.currentSrc) + '")');
+          frame.setAttribute('data-wide', '');
+        }
+      }, true);
       try {
         document.documentElement.dataset.theme = localStorage.getItem('catalog-theme') || 'dark';
         document.documentElement.lang = localStorage.getItem('catalog-locale') === 'en' ? 'en' : 'es';
@@ -38,7 +51,6 @@ const pageTitle = title ? `${title} — ${siteName}` : siteName;
       <main id="content"><slot /></main>
       <footer class="site-footer">
         <p><span>SwitchDex</span> · <span data-i18n="footer.catalog">catálogo de títulos</span></p>
-        <p data-i18n="footer.private">Estático, pequeño y sin rastreo.</p>
         <p data-i18n="footer.disclaimer">Proyecto independiente. No afiliado ni respaldado por Nintendo.</p>
       </footer>
     </div>
@@ -49,11 +61,21 @@ const pageTitle = title ? `${title} — ${siteName}` : siteName;
         document.documentElement.dataset.theme = theme;
         try { localStorage.setItem('catalog-theme', theme); } catch {}
       });
-      document.querySelectorAll('img[data-fallback]').forEach((image) => image.addEventListener('error', () => {
-        if (image.dataset.failed) return;
+      function replaceBrokenImage(image) {
+        if (!(image instanceof HTMLImageElement) || !image.dataset.fallback || image.dataset.failed) return;
         image.dataset.failed = 'true';
         image.src = image.dataset.fallback;
-      }));
+      }
+      document.addEventListener('error', event => replaceBrokenImage(event.target), true);
+      document.querySelectorAll('img[data-fallback]').forEach(image => {
+        if (image.complete && !image.naturalWidth) replaceBrokenImage(image);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches('input, textarea, select')) {
+          event.preventDefault();
+          document.querySelector('[data-search]')?.focus();
+        }
+      });
     </script>
   </body>
 </html>

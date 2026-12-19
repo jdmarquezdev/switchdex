@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogSortMode, selectCatalogGames } from '../src/data/catalog-list';
+import { catalogCategory, catalogFilters, catalogSortMode, selectCatalogGames } from '../src/data/catalog-list';
 import type { CatalogIndexItem } from '../src/data/schema';
 
 const games: CatalogIndexItem[] = [
@@ -11,6 +11,51 @@ const games: CatalogIndexItem[] = [
 const ids = (items: CatalogIndexItem[]) => items.map((game) => game.id);
 
 describe('catalog listing', () => {
+  it('prioriza el título sobre el género en la búsqueda predeterminada y respeta el orden explícito', () => {
+    const items = [{ ...games[1], title: 'Neon Road' }, { ...games[2], title: 'Alba', genres: ['Neon'] }];
+    expect(ids(selectCatalogGames(items, 'neon'))).toEqual(['old', 'new']);
+    expect(ids(selectCatalogGames(items, 'neon', 'title-asc'))).toEqual(['new', 'old']);
+  });
+  it('combina el estado de URL con plataforma y búsqueda por metadatos', () => {
+    const game: CatalogIndexItem = { id: 'one', title: 'Río™ Azul', titleId: '0123ABCDEF000000',
+      platform: 'switch2', developer: 'Sueño', publisher: 'Ink', year: 2026,
+      genres: ['Acción', 'RPG'], languages: ['Español'], contentType: 'base' };
+    const entries = [game, { ...game, id: 'two', languages: ['Inglés'] }, { ...game, id: 'three', year: 2025 },
+      { ...game, id: 'four', genres: [] }, { ...game, id: 'five', contentType: 'dlc' as const }];
+    const filters = catalogFilters(new URLSearchParams('year=2026&genre=RPG&lang=Español&type=base'));
+    for (const q of ['rio azul', 'sueno', 'ink', 'accion', 'abcdef']) {
+      expect(ids(selectCatalogGames(entries, q, 'newest', false, 'es', 'switch2', filters))).toEqual(['one']);
+    }
+  });
+
+  it('ordena por bytes con los tamaños desconocidos siempre al final', () => {
+    const items = [games[0], { ...games[1], sizeBytes: 200 }, { ...games[2], sizeBytes: 10 }];
+    expect(ids(selectCatalogGames(items, '', 'size-asc'))).toEqual(['new', 'old', 'legacy']);
+    expect(ids(selectCatalogGames(items, '', 'size-desc'))).toEqual(['old', 'new', 'legacy']);
+  });
+
+  it('separa Switch, Switch 2 y decomps/recomps de Switch sin inventar la plataforma', () => {
+    const entries: CatalogIndexItem[] = [
+      { id: 'regular', title: 'A Regular', platform: 'switch', variant: 'standard' },
+      { id: 'port', title: 'B Port', platform: 'switch', variant: 'homebrew' },
+      { id: 'decomp', title: 'C Decomp', platform: 'switch', variant: 'decomp' },
+      { id: 'recomp', title: 'D Recomp', platform: 'switch', variant: 'recomp', isDemo: true },
+      { id: 'switch2', title: 'E Switch 2', platform: 'switch2', variant: 'standard' },
+      { id: 'switch2-recomp', title: 'F Switch 2 recomp', platform: 'switch2', variant: 'recomp' },
+      { id: 'unknown', title: 'G Unknown', platform: 'unknown', variant: 'decomp' },
+      { id: 'legacy', title: 'H Legacy' }
+    ];
+    const select = (category: ReturnType<typeof catalogCategory>, query = '', demos = false) =>
+      ids(selectCatalogGames(entries, query, 'title-asc', demos, 'es', category));
+    expect(select('all')).toEqual(['regular', 'port', 'decomp', 'switch2', 'switch2-recomp', 'unknown', 'legacy']);
+    expect(select('switch')).toEqual(['regular', 'port']);
+    expect(select('switch2')).toEqual(['switch2', 'switch2-recomp']);
+    expect(select('recomp')).toEqual(['decomp']);
+    expect(select('recomp', 'recomp', true)).toEqual(['recomp']);
+    expect(catalogCategory('invalid')).toBe('all');
+    expect(catalogCategory(null)).toBe('all');
+    expect(catalogCategory('switch2')).toBe('switch2');
+  });
   it('ordena por incorporación y usa el lanzamiento como aproximación en las entradas heredadas', () => {
     expect(ids(selectCatalogGames(games))).toEqual(['legacy', 'new', 'old']);
     expect(ids(selectCatalogGames(games, '', 'oldest'))).toEqual(['old', 'new', 'legacy']);

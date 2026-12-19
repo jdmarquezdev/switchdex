@@ -1,6 +1,9 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { syncCatalog, type CatalogSyncOptions, type CatalogSyncSummary } from './catalog-sync';
+import { switch2Sources } from './catalog-switch2';
+
+const DEFAULT_INTERVAL_MINUTES = 8 * 60;
 
 export interface CatalogSourceState {
   sha: string;
@@ -91,27 +94,31 @@ function logSummary(log: Pick<Console, 'log'>, summary: CatalogSyncSummary): voi
 
 export async function runCatalogSyncCycle(options: CatalogSyncCycleOptions = {}): Promise<CatalogSyncCycleResult> {
   const log = options.log || console;
+  const hasExtras = Boolean(options.feedUrl ?? process.env.CATALOG_FEED_URL?.trim())
+    || Object.values(switch2Sources(options)).some(Boolean);
   let sha: string;
   try {
     sha = await fetchRemoteCatalogSha(options);
   } catch (error) {
     log.error(`[catalog] SHA check failed; keeping current catalog: ${error instanceof Error ? error.message : 'unknown error'}`);
+    if (hasExtras) await (options.syncImpl || syncCatalog)(options);
     return { status: 'check-failed', error };
   }
 
   const statePath = sourceStatePath(options.cacheDir);
   const previousState = await readSourceState(statePath);
-  if (previousState?.sha === sha) {
+  const reuseSource = previousState?.sha === sha;
+  if (reuseSource && !hasExtras) {
     log.log(`[catalog] no changes (sha=${sha})`);
     return { status: 'unchanged', sha };
   }
 
   const syncImpl = options.syncImpl || syncCatalog;
-  const summary = await syncImpl(options);
-  if (summary.source !== 'remote') {
+  const summary = await syncImpl({ ...options, reuseSource });
+  if (!reuseSource && summary.source !== 'remote') {
     throw new Error('La descarga remota no terminó correctamente; el SHA no se actualizará.');
   }
-  await writeSourceState(statePath, { sha, syncedAt: new Date().toISOString() });
+  if (!reuseSource) await writeSourceState(statePath, { sha, syncedAt: new Date().toISOString() });
   logSummary(log, summary);
   return { status: 'synced', sha, summary };
 }
@@ -125,8 +132,8 @@ export function startCatalogSyncScheduler(options: CatalogSchedulerOptions = {})
     return { stop() {} };
   }
 
-  const configuredMinutes = Number(process.env.CATALOG_SYNC_INTERVAL_MINUTES || 60);
-  const intervalMs = options.intervalMs ?? (Number.isFinite(configuredMinutes) && configuredMinutes > 0 ? configuredMinutes : 60) * 60_000;
+  const configuredMinutes = Number(process.env.CATALOG_SYNC_INTERVAL_MINUTES);
+  const intervalMs = options.intervalMs ?? (Number.isFinite(configuredMinutes) && configuredMinutes > 0 ? configuredMinutes : DEFAULT_INTERVAL_MINUTES) * 60_000;
   const scheduleTimeout = options.setTimeoutImpl || setTimeout;
   const cancelTimeout = options.clearTimeoutImpl || clearTimeout;
   let stopped = false;

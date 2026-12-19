@@ -42,6 +42,17 @@ describe('compatible-json adapter', () => {
 });
 
 describe('Langegen switch-games adapter', () => {
+  it('interpreta los idiomas y la fecha del catálogo traducido al español', () => {
+    const [game] = normalizeCatalog(adaptLangegenSwitchGames([{
+      title: 'Example [NSZ][ENG]', year: '2024, septiembre',
+      interface_lang: 'Inglés [ENG]', voice_lang: 'Japonés, Inglés, Francés, Alemán',
+      description: 'Una descripción en español.'
+    }])).games;
+    expect(game.releaseDate).toBe('2024-09');
+    expect(game.interfaceLanguages).toEqual(['Inglés']);
+    expect(game.voiceLanguages).toEqual(['Inglés', 'Francés', 'Alemán', 'Japonés']);
+    expect(game.description).toBe('Una descripción en español.');
+  });
   it('detecta demos antes de retirar etiquetas y notas del título', () => {
     const entries = adaptLangegenSwitchGames([
       { title: 'Example [NSZ][DEMO][ENG]' },

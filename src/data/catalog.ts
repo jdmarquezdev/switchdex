@@ -23,6 +23,16 @@ export async function loadGame(id: string): Promise<Game | undefined> {
 export function toIndexItem(game: Game): CatalogIndexItem {
   return {
     id: game.id,
+    titleId: game.titleId,
+    genres: game.genres.length ? game.genres : undefined,
+    languages: game.languages.length ? game.languages : undefined,
+    sizeLabel: game.sizeLabel,
+    sizeBytes: game.sizeBytes,
+    contentType: game.contentType === 'other' ? undefined : game.contentType,
+    publisher: game.publisher,
+    developer: game.developer,
+    platform: game.platform,
+    variant: game.variant,
     title: game.title,
     year: game.year,
     releaseDate: game.releaseDate,

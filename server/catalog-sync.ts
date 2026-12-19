@@ -2,16 +2,21 @@ import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { adaptCompatibleJson } from '../src/data/adapters/compatible-json';
 import { adaptLangegenSwitchGames } from '../src/data/adapters/langegen-switch-games';
+import { adaptAtomEntries, type FeedEntry } from '../src/data/adapters/atom-feed';
+import { fetchFeed, loadFeedCache, mergeFeedEntries } from './catalog-feed';
+import { mergeSwitch2History, type Switch2Options } from './catalog-switch2';
 import { normalizeCatalog } from '../src/data/normalize';
 import { readHistory, trackCatalogAdditions } from './catalog-history';
 import type { CatalogDocument, Game } from '../src/data/schema';
 import { applyTranslationCache, emptyTranslationCache, type TranslationCache } from '../scripts/catalog-translations';
 
-export interface CatalogSyncOptions {
+export interface CatalogSyncOptions extends Switch2Options {
+  reuseSource?: boolean;
   cacheDir?: string;
   fixturePath?: string;
   sourceUrl?: string;
   sourceType?: string;
+  feedUrl?: string;
   timeoutMs?: number;
   maxBytes?: number;
   allowHttp?: boolean;
@@ -51,11 +56,12 @@ function parseCatalog(text: string, sourceType: string, includeSourceUrls: boole
   return parsed;
 }
 
-async function downloadCatalog(url: string, options: Required<Pick<CatalogSyncOptions, 'timeoutMs' | 'maxBytes' | 'allowHttp' | 'userAgent' | 'fetchImpl'>>): Promise<string> {
+async function downloadCatalog(url: string, options: Required<Pick<CatalogSyncOptions, 'timeoutMs' | 'maxBytes' | 'allowHttp' | 'userAgent' | 'fetchImpl'>>, body?: string): Promise<string> {
   const parsedUrl = new URL(url);
-  if (parsedUrl.protocol !== 'https:' && !options.allowHttp) throw new Error('CATALOG_SOURCE_URL debe usar HTTPS.');
+  if (parsedUrl.protocol !== 'https:' && !(options.allowHttp && parsedUrl.protocol === 'http:')) throw new Error('El catálogo debe usar HTTPS.');
   const response = await options.fetchImpl(parsedUrl, {
-    headers: { accept: 'application/json', 'user-agent': options.userAgent },
+    method: body ? 'POST' : 'GET', body,
+    headers: { accept: 'application/json', 'user-agent': options.userAgent, ...(body ? { 'content-type': 'application/json' } : {}) },
     signal: AbortSignal.timeout(options.timeoutMs)
   });
   if (!response.ok) throw new Error(`El origen respondió con HTTP ${response.status}.`);
@@ -67,7 +73,13 @@ async function downloadCatalog(url: string, options: Required<Pick<CatalogSyncOp
 }
 
 function changedGames(previous: Game[], current: Game[]) {
-  const sourceContent = ({ addedAt: _addedAt, isDemo, ...game }: Game) => JSON.stringify({ ...game, isDemo: isDemo ?? false });
+  const sourceContent = ({ addedAt: _addedAt, isDemo, ...game }: Game) => {
+    // Los campos opcionales enriquecidos pueden cambiar de orden al recuperar la caché.
+    const fields = game.platform === 'switch2'
+      ? Object.fromEntries(Object.entries(game).sort(([a], [b]) => a.localeCompare(b)))
+      : game;
+    return JSON.stringify({ ...fields, isDemo: isDemo ?? false });
+  };
   const previousById = new Map(previous.map((game) => [game.id, game]));
   const currentById = new Map(current.map((game) => [game.id, game]));
   const added = current.filter((game) => !previousById.has(game.id));
@@ -98,9 +110,11 @@ export async function syncCatalog(options: CatalogSyncOptions = {}): Promise<Cat
   const normalizedPath = resolve(cacheDir, 'normalized.json');
   const historyPath = resolve(cacheDir, 'first-seen.json');
   const translationsPath = resolve(cacheDir, 'translations.json');
+  const feedPath = resolve(cacheDir, 'feed-entries.json');
   const fixturePath = resolve(options.fixturePath || 'tests/fixtures/catalog.json');
   const sourceUrl = options.sourceUrl ?? process.env.CATALOG_SOURCE_URL?.trim();
   const sourceType = options.sourceType || process.env.CATALOG_SOURCE_TYPE || 'compatible-json';
+  const feedUrl = options.feedUrl ?? process.env.CATALOG_FEED_URL?.trim();
   const includeSourceUrls = options.includeSourceUrls ?? process.env.CATALOG_INCLUDE_SOURCE_URLS === 'true';
   const fetchOptions = {
     timeoutMs: options.timeoutMs ?? Number(process.env.CATALOG_FETCH_TIMEOUT_MS || 30_000),
@@ -121,10 +135,16 @@ export async function syncCatalog(options: CatalogSyncOptions = {}): Promise<Cat
     updatedAt = new Date().toISOString();
   } else {
     try {
-      const text = await downloadCatalog(sourceUrl, fetchOptions);
-      raw = parseCatalog(text, sourceType, includeSourceUrls);
-      source = 'remote';
-      updatedAt = new Date().toISOString();
+      const cached = options.reuseSource ? await readJson<unknown>(sourceCachePath, null) : null;
+      if (cached && adaptSource(cached, sourceType, includeSourceUrls).length > 0) {
+        raw = cached;
+        source = 'cache';
+        updatedAt = (await stat(sourceCachePath)).mtime.toISOString();
+      } else {
+        raw = parseCatalog(await downloadCatalog(sourceUrl, fetchOptions), sourceType, includeSourceUrls);
+        source = 'remote';
+        updatedAt = new Date().toISOString();
+      }
     } catch (error) {
       console.error(`[catalog] descarga fallida; usando caché: ${error instanceof Error ? error.message : 'error desconocido'}`);
       try {
@@ -140,6 +160,34 @@ export async function syncCatalog(options: CatalogSyncOptions = {}): Promise<Cat
 
   const normalized = normalizeCatalog(adaptSource(raw, sourceType, includeSourceUrls));
   if (normalized.games.length === 0) throw new Error('Ninguna entrada del catálogo es válida.');
+  let feedEntries: FeedEntry[] | undefined;
+  let feedUpdated = false;
+  if (feedUrl) {
+    feedEntries = await loadFeedCache(feedPath);
+    try {
+      feedEntries = mergeFeedEntries(feedEntries, await fetchFeed(feedUrl, fetchOptions));
+      feedUpdated = true;
+      updatedAt = new Date().toISOString();
+    } catch (error) {
+      console.error(`[catalog] fuente Atom no disponible; se conserva la copia: ${error instanceof Error ? error.message : 'error desconocido'}`);
+    }
+    const feedGames = normalizeCatalog(adaptAtomEntries(feedEntries)).games;
+    const mainByTopic = new Map(normalized.games.filter((game) => game.topicId).map((game) => [game.topicId, game]));
+    const ids = new Set(normalized.games.map((game) => game.id));
+    for (const game of feedGames) {
+      const existing = mainByTopic.get(game.topicId);
+      if (existing) {
+        if (game.platform === 'switch2') existing.platform = game.platform;
+        if (game.variant && !['standard', 'unknown'].includes(game.variant)) existing.variant = game.variant;
+      } else if (!ids.has(game.id)) {
+        normalized.games.push(game);
+        ids.add(game.id);
+      }
+    }
+  }
+  const historyUpdated = await mergeSwitch2History(normalized.games, feedEntries ?? [], options, cacheDir,
+    async (url, body) => JSON.parse(await downloadCatalog(url, fetchOptions, body)) as unknown, writeAtomic);
+  if (historyUpdated) updatedAt = new Date().toISOString();
   const parsedTranslations = await readJson<TranslationCache | null>(translationsPath, null);
   const translations = parsedTranslations?.version === 1 && parsedTranslations.entries
     ? parsedTranslations
@@ -153,6 +201,7 @@ export async function syncCatalog(options: CatalogSyncOptions = {}): Promise<Cat
   const sourceDocument: CatalogDocument = { updatedAt, source, games: normalized.games, skipped: normalized.skipped };
   const document: CatalogDocument = { ...sourceDocument, games: applyTranslationCache(normalized.games, translations) };
   if (source === 'remote') await writeAtomic(sourceCachePath, raw);
+  if (feedUpdated && feedEntries) await writeAtomic(feedPath, feedEntries);
   await writeAtomic(historyPath, history);
   await writeAtomic(sourceNormalizedPath, sourceDocument);
   await writeAtomic(normalizedPath, document);

@@ -1,24 +1,70 @@
 ---
-import type { SortMode } from '../data/catalog-list';
-interface Props { sortMode?: SortMode; showDemos?: boolean; }
-const { sortMode = 'newest', showDemos = false } = Astro.props;
+import type { CatalogIndexItem } from '../data/schema';
+import { catalogCategory, catalogFilters, catalogSortMode, FILTER_KEYS } from '../data/catalog-list';
+interface Props { games: CatalogIndexItem[] }
+const { games } = Astro.props;
+const params = Astro.url.searchParams;
+const category = catalogCategory(params.get('category'));
+const filters = catalogFilters(params);
+const sort = catalogSortMode(params.get('sort'));
+const demos = params.get('demos') === '1';
+const count = Object.values(filters).filter(Boolean).length + Number(demos);
+const categories = [['all', 'Todos'], ['switch', 'Switch'], ['switch2', 'Switch 2'], ['recomp', 'Decomp / Recomp']];
+const sortModes = [
+  ['newest','newest','Últimos añadidos'], ['oldest','oldest','Primeros añadidos'],
+  ['title-asc','titleAsc','Título A–Z'], ['title-desc','titleDesc','Título Z–A'],
+  ['release-newest','releaseNewest','Lanzamiento reciente'], ['release-oldest','releaseOldest','Lanzamiento antiguo'],
+  ['size-desc','sizeDesc','Mayor tamaño'], ['size-asc','sizeAsc','Menor tamaño']
+];
+const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'));
+const options = {
+  genre: unique(games.flatMap(g => g.genres ?? [])),
+  lang: unique(games.flatMap(g => g.languages ?? [])),
+  year: unique(games.map(g => String(g.year ?? ''))).reverse(),
+  type: unique(games.map(g => g.contentType || ''))
+};
+const labels = { genre: 'Género', lang: 'Idioma', year: 'Año', type: 'Tipo' };
 ---
-<div class="filters-panel sort-panel">
-  <div class="filters-grid">
+<div class="catalog-tools">
+  <div class="categories" role="group" aria-label="Categoría" data-i18n-aria="filters.category">
+    {categories.map(([id,label]) => (
+      <button type="button" aria-pressed={id === category} data-category={id} data-i18n={id === 'all' ? 'filters.all' : undefined}>{label}</button>
+    ))}
+  </div>
+  <div class="actions">
+    <details class="filter-menu">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+        <span data-i18n="filters.label">Filtros</span>
+        <span data-filter-count hidden={!count}>{count}</span>
+      </summary>
+      <div class="filter-panel">
+        {FILTER_KEYS.map(key => (
+          <label><span data-i18n={`filters.${key}`}>{labels[key]}</span>
+            <select name={key} data-filter>
+              <option value="" data-i18n="filters.any">Cualquiera</option>
+              {options[key].map(value => <option value={value} selected={filters[key] === value} data-i18n={key === 'type' ? `type.${value}` : undefined}>{value}</option>)}
+            </select>
+          </label>
+        ))}
+        <label class="check"><input type="checkbox" checked={demos} data-show-demos /> <span data-i18n="filters.demos">Mostrar demos</span></label>
+        <button type="button" data-reset-filters data-i18n="filters.reset">Limpiar filtros</button>
+      </div>
+    </details>
     <label class="sort-filter">
-      <span data-i18n="sort.label">Ordenar</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4"/></svg>
+      <span class="sr-only" data-i18n="sort.label">Ordenar</span>
       <select name="sort" data-sort>
-        <option value="newest" selected={sortMode === 'newest'} data-i18n="sort.newest">Últimos añadidos</option>
-        <option value="title-asc" selected={sortMode === 'title-asc'} data-i18n="sort.titleAsc">Título A–Z</option>
-        <option value="title-desc" selected={sortMode === 'title-desc'} data-i18n="sort.titleDesc">Título Z–A</option>
-        <option value="oldest" selected={sortMode === 'oldest'} data-i18n="sort.oldest">Primeros añadidos</option>
-        <option value="release-newest" selected={sortMode === 'release-newest'} data-i18n="sort.releaseNewest">Lanzamiento más reciente</option>
-        <option value="release-oldest" selected={sortMode === 'release-oldest'} data-i18n="sort.releaseOldest">Lanzamiento más antiguo</option>
+        {sortModes.map(([id,key,label]) => <option value={id} selected={id === sort} data-i18n={`sort.${key}`}>{label}</option>)}
       </select>
     </label>
-    <button class="demo-toggle" type="button" data-show-demos aria-pressed={showDemos}>
-      <span class="demo-toggle-indicator" aria-hidden="true"></span>
-      <span data-i18n="filters.demos">Mostrar demos</span>
-    </button>
+    <div class="view-mode" role="group" aria-label="Vista" data-i18n-aria="view.label">
+      <button type="button" aria-label="Cuadrícula" data-i18n-aria="view.grid" data-view="grid" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">{[3,14].map(x => [3,14].map(y => <rect x={x} y={y} width="7" height="7" rx="1.5"/>))}</svg>
+      </button>
+      <button type="button" aria-label="Lista" data-i18n-aria="view.list" data-view="list" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+      </button>
+    </div>
   </div>
 </div>

@@ -1,31 +1,20 @@
 ---
 import type { CatalogIndexItem } from '../data/schema';
-
-interface Props { game: CatalogIndexItem; index: number; }
-const { game, index } = Astro.props;
+import { cardMetadata, coverHue } from '../data/catalog-list';
+interface Props { game?: CatalogIndexItem; }
+const { game } = Astro.props;
 ---
-
-<article
-  class="game-card"
-  style={`--card-index: ${Math.min(index, 9)}`}
-  data-game-card
->
-  <a class="cover-link" href={`/game/${encodeURIComponent(game.id)}`} aria-label={`Ver ficha de ${game.title}`} data-game-link data-game-title={game.title}>
-    <span class="catalog-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-    <img
-      src={game.cover || '/images/cover-placeholder.svg'}
-      data-fallback="/images/cover-placeholder.svg"
-      data-game-cover
-      data-game-title={game.title}
-      alt={`Portada de ${game.title}`}
-      loading={index < 6 ? 'eager' : 'lazy'}
-      decoding="async"
-      width="480"
-      height="680"
-    />
-    <span class="cover-arrow" aria-hidden="true">↗</span>
+<article class="game-card" data-game-card>
+  <a href={game && `/game/${encodeURIComponent(game.id)}`} data-card-link>
+    <span class="cover-link" style={game && `--hue:${coverHue(game.id)}deg`}>
+      <img src={game && (game.cover || '/images/cover-placeholder.svg')} data-fallback="/images/cover-placeholder.svg"
+        data-card-cover alt="" loading="lazy" decoding="async" width="480" height="480" />
+      <span class="cover-title" aria-hidden="true">{game?.title}</span>
+    </span>
+    <div class="card-copy">
+      <h2 data-card-title>{game?.title}</h2>
+      <p data-card-meta>{game && cardMetadata(game)}</p>
+    </div>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </a>
-  <div class="card-copy">
-    <h2><a href={`/game/${encodeURIComponent(game.id)}`}>{game.title}</a></h2>
-  </div>
 </article>

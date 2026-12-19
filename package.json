@@ -20,11 +20,13 @@
   "dependencies": {
     "@astrojs/node": "^11.1.5",
     "astro": "^7.2.9",
+    "sax": "^1.6.1",
     "tsx": "^4.23.13"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
     "@types/node": "^24.3.0",
+    "@types/sax": "^1.2.7",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   },

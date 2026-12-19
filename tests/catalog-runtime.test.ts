@@ -194,7 +194,7 @@ describe('catalog API', () => {
 
     try {
       const index = await fetch(`${base}/api/catalog`).then((response) => response.json()) as { games: Array<Record<string, unknown>> };
-      expect(index.games).toEqual([{ id: 'alpha', title: 'Alpha', isDemo: false, addedAt: expect.any(String) }]);
+      expect(index.games).toEqual([{ id: 'alpha', title: 'Alpha', platform: 'unknown', variant: 'unknown', isDemo: false, addedAt: expect.any(String) }]);
       expect(index.games[0]).not.toHaveProperty('description');
 
       const detailResponse = await fetch(`${base}/api/game/alpha`);

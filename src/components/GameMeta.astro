@@ -3,11 +3,12 @@ import type { Game } from '../data/schema';
 interface Props { game: Game; }
 const { game } = Astro.props;
 const rows = [
-  ['Desarrollo', game.developer], ['Publicación', game.publisher], ['Lanzamiento', game.releaseDate || game.year],
-  ['Tamaño', game.sizeLabel], ['Versión', game.version], ['Región', game.region], ['Title ID', game.titleId]
+  ['Desarrollo', game.developer, 'meta.developer'], ['Publicación', game.publisher, 'meta.publisher'],
+  ['Lanzamiento', game.releaseDate || game.year, 'meta.date'], ['Tamaño', game.sizeLabel, 'meta.size'],
+  ['Versión', game.version, 'meta.version'], ['Región', game.region, 'meta.region'], ['Title ID', game.titleId]
 ].filter((row) => row[1]);
 ---
 
 <dl class="game-meta">
-  {rows.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+  {rows.map(([label, value, key]) => <div><dt data-i18n={key}>{label}</dt><dd>{value}</dd></div>)}
 </dl>
