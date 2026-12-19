@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { syncCatalog, type CatalogSyncOptions, type CatalogSyncSummary } from './catalog-sync';
 import { switch2Sources } from './catalog-switch2';
+import { coverCredentials } from './catalog-covers';
 
 const DEFAULT_INTERVAL_MINUTES = 8 * 60;
 
@@ -95,7 +96,8 @@ function logSummary(log: Pick<Console, 'log'>, summary: CatalogSyncSummary): voi
 export async function runCatalogSyncCycle(options: CatalogSyncCycleOptions = {}): Promise<CatalogSyncCycleResult> {
   const log = options.log || console;
   const hasExtras = Boolean(options.feedUrl ?? process.env.CATALOG_FEED_URL?.trim())
-    || Object.values(switch2Sources(options)).some(Boolean);
+    || Object.values(switch2Sources(options)).some(Boolean)
+    || Object.values(coverCredentials()).some(Boolean);
   let sha: string;
   try {
     sha = await fetchRemoteCatalogSha(options);

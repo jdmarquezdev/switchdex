@@ -5,6 +5,7 @@ import { adaptLangegenSwitchGames } from '../src/data/adapters/langegen-switch-g
 import { adaptAtomEntries, type FeedEntry } from '../src/data/adapters/atom-feed';
 import { fetchFeed, loadFeedCache, mergeFeedEntries } from './catalog-feed';
 import { mergeSwitch2History, type Switch2Options } from './catalog-switch2';
+import { fillSwitch2Covers } from './catalog-covers';
 import { normalizeCatalog } from '../src/data/normalize';
 import { readHistory, trackCatalogAdditions } from './catalog-history';
 import type { CatalogDocument, Game } from '../src/data/schema';
@@ -40,7 +41,7 @@ function adaptSource(input: unknown, sourceType: string, includeSourceUrls: bool
   return includeSourceUrls ? entries : entries.map((entry) => ({ ...entry, sourceUrl: undefined }));
 }
 
-async function writeAtomic(path: string, value: unknown): Promise<void> {
+export async function writeAtomic(path: string, value: unknown): Promise<void> {
   const temporaryPath = `${path}.${process.pid}.tmp`;
   await writeFile(temporaryPath, JSON.stringify(value), 'utf8');
   await rename(temporaryPath, path);
@@ -188,6 +189,7 @@ export async function syncCatalog(options: CatalogSyncOptions = {}): Promise<Cat
   const historyUpdated = await mergeSwitch2History(normalized.games, feedEntries ?? [], options, cacheDir,
     async (url, body) => JSON.parse(await downloadCatalog(url, fetchOptions, body)) as unknown, writeAtomic);
   if (historyUpdated) updatedAt = new Date().toISOString();
+  await fillSwitch2Covers(normalized.games, cacheDir, fetchOptions.fetchImpl, writeAtomic);
   const parsedTranslations = await readJson<TranslationCache | null>(translationsPath, null);
   const translations = parsedTranslations?.version === 1 && parsedTranslations.entries
     ? parsedTranslations

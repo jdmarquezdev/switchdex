@@ -63,6 +63,8 @@ El frontend escucha en `PORT` (4321 por defecto). La API se inicia por separado 
 | `CATALOG_FEED_URL` | Fuente Atom incremental opcional; se consulta incluso si no cambia el SHA principal. | Sin valor |
 | `CATALOG_KNABEN_URL` | Índice complementario de temas de Switch 2, consultado en cada ciclo. | Sin valor |
 | `CATALOG_NXTOR_URL` | Archivo complementario con revisiones y portadas, una vez al día. | Sin valor |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Aplicación de Twitch para consultar IGDB desde la API. Se necesitan ambos valores. | Sin valor |
+| `STEAMGRIDDB_API_KEY` | Clave opcional de SteamGridDB, el catálogo comunitario de imágenes. | Sin valor |
 | `CATALOG_SWITCH2_SEED_URL` | Copia histórica de Langegen anterior al filtro NSW2/NUP, solo para la carga inicial. | Sin valor |
 | `CATALOG_FETCH_TIMEOUT_MS` | Timeout de descarga. | `30000` |
 | `CATALOG_MAX_BYTES` | Límite de respuesta. | `52428800` |
@@ -122,6 +124,16 @@ Al sincronizar, la API recupera los temas marcados NSW2 o NUP del catálogo hist
 El catálogo de [bqio](https://github.com/bqio/switch-dumps) se consulta cuando han pasado 24 horas desde su última lectura correcta. Aporta revisiones, portadas y descripciones. Al eliminar etiquetas de los títulos, solo se admite una entrada si coincide con un tema conocido de Switch 2 o identifica la consola explícitamente. La API elige el magnet con fecha de revisión más reciente por tema. En empate, Atom tiene prioridad sobre bqio y Knaben. Los tamaños de revisiones anteriores no se heredan al cambiar el hash.
 
 La API guarda `switch2-seed.json`, `switch2-knaben.json` y `switch2-nxtor.json` en el mismo volumen que `feed-entries.json`. Inclúyelos en las copias de seguridad. Las publicaciones acumuladas sobreviven a la rotación de los listados. Los índices externos no garantizan un histórico completo ni reflejan necesariamente las retiradas. Para aplicar cambios de configuración en una instalación ya normalizada, ejecuta `npm run catalog:sync` en el servicio API o espera al siguiente ciclo.
+
+### Portadas de Switch 2
+
+Cada sincronización conserva primero la portada del tema. Si falta, busca una coincidencia por título para juegos base estándar de Switch 2. Excluye demos, actualizaciones, mods y ports homebrew. El orden de búsqueda es el siguiente.
+
+1. [IGDB](https://api-docs.igdb.com/) filtra por plataforma y consulta la imagen de portada. Configura las credenciales de una [aplicación de Twitch](https://dev.twitch.tv/console/apps) solo en el servicio API.
+2. [SteamGridDB](https://www.steamgriddb.com/profile/preferences) permite usar imágenes comunitarias estáticas de 600 × 900. Se da prioridad al título que indica Switch 2. El arte puede ser genérico si el título es compartido. El servicio es independiente de la tienda de Steam.
+3. Sin claves también se puede reutilizar la portada de una única coincidencia del catálogo local de Switch. Puede llevar el diseño de la edición original. Se conserva el nombre de la edición y del contenido adicional al comparar los títulos, salvo la etiqueta de plataforma. Al arrancar con una caché anterior, la API aplica este paso local sin adelantar el ciclo de red.
+
+Las búsquedas externas envían el título, sin datos de descarga. Solo se habilita cada proveedor si tiene sus propias credenciales. Comprueba sus condiciones de uso y atribución antes de activarlo. El servicio conserva las URL en `switch2-covers.json` dentro del volumen del catálogo, sin tokens ni copias de las imágenes. Consulta como máximo 12 títulos por proveedor y ciclo. Revisa las coincidencias a los 30 días y las búsquedas sin resultado a los tres días. Un error de red detiene las peticiones a ese proveedor hasta el siguiente ciclo, sin descartar resultados válidos. La portada original tiene prioridad en cuanto llegue.
 
 Las fechas ISO (`YYYY-MM-DD` o `YYYY-MM`) conservan su precisión al importarse. Se usan exclusivamente al elegir ordenación por lanzamiento. Si el origen solo proporciona el mes, no se inventa el día.
 
